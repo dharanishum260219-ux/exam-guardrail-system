@@ -85,6 +85,11 @@ export default function ExamView() {
   const [resultSheet, setResultSheet] = useState(null)
   const wsRef = useRef(null)
 
+  // Webcam support (used for capturing snapshots on violations)
+  const videoRef = useRef(null)
+  const canvasRef = useRef(null)
+  const [cameraError, setCameraError] = useState(null)
+
   // ── Helpers ─────────────────────────────────────────────────────────────────
   const addToast = useCallback((message) => {
     const id = Date.now()
@@ -157,6 +162,60 @@ export default function ExamView() {
     return () => ws.close()
   }, [effectiveAdminIds])
 
+  // ── Webcam capture (for snapshot evidence on violations) ─────────────────────
+  useEffect(() => {
+    let mounted = true
+    let stream
+
+    const initCamera = async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+        if (!mounted) return
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream
+          videoRef.current.play().catch(() => {})
+        }
+        setCameraError(null)
+      } catch (err) {
+        console.warn('[Camera] access denied', err)
+        if (mounted) {
+          setCameraError(err?.message || 'Camera access denied')
+        }
+      }
+    }
+
+    initCamera()
+
+    return () => {
+      mounted = false
+      if (stream) {
+        stream.getTracks().forEach((track) => track.stop())
+      }
+      if (videoRef.current && videoRef.current.srcObject) {
+        const tracks = videoRef.current.srcObject.getTracks?.() || []
+        tracks.forEach((t) => t.stop())
+        videoRef.current.srcObject = null
+      }
+    }
+  }, [])
+
+  const captureSnapshot = () => {
+    const video = videoRef.current
+    const canvas = canvasRef.current
+    if (!video || !canvas || video.readyState < 2) return null
+
+    const width = 320
+    const height = Math.round((video.videoHeight / video.videoWidth) * width)
+
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+
+    ctx.drawImage(video, 0, 0, width, height)
+    return canvas.toDataURL('image/jpeg', 0.6)
+  }
+
   // ── Countdown timer ─────────────────────────────────────────────────────────
   useEffect(() => {
     if (submitted) return
@@ -189,7 +248,10 @@ export default function ExamView() {
         options.preventDefault.preventDefault()
       }
       setViolationCount((prev) => prev + 1)
-      sendEvent('VIOLATION_DETECTED', { reason })
+
+      const snapshot = captureSnapshot()
+      sendEvent('VIOLATION_DETECTED', snapshot ? { reason, snapshot } : { reason })
+
       addToast(message)
     }
 
@@ -504,7 +566,14 @@ export default function ExamView() {
           </button>
         </div>
       </div>
-
+      {/* Hidden video/canvas used for capturing webcam snapshots on violations */}
+      <video ref={videoRef} className="hidden" playsInline muted />
+      <canvas ref={canvasRef} className="hidden" />
+      {cameraError ? (
+        <div className="fixed top-20 right-4 z-[90] w-80 rounded-lg bg-yellow-50 border border-yellow-200 p-3 text-xs text-yellow-900">
+          <strong>Camera access:</strong> {cameraError}
+        </div>
+      ) : null}
       {/* ── Toast notifications (violations) ──────────────────────────────── */}
       <div className="fixed top-20 right-4 z-[100] space-y-2 w-80">
         {toasts.map((t) => (

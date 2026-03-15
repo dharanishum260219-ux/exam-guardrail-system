@@ -21,7 +21,8 @@ load_dotenv()
 # ── Connection string (read from env; local default for dev) ──
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql+asyncpg://postgres:postgres@localhost:5432/sentinel",
+    # Default to a lightweight SQLite DB for local development (no Postgres required).
+    "sqlite+aiosqlite:///./sentinel.db",
 )
 SQL_ECHO = os.getenv("SQL_ECHO", "false").lower() == "true"
 

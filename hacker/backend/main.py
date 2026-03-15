@@ -8,8 +8,15 @@ main.py — FastAPI application entry-point for SENTINEL.
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+try:
+    from .database import get_db
+except ImportError:
+    from database import get_db
 
 try:
     from .database import Base, engine
@@ -55,3 +62,16 @@ app.include_router(violations.router)
 @app.get("/")
 async def root():
     return {"status": "SENTINEL API is running"}
+
+
+@app.get("/health")
+async def health_check(db: AsyncSession = Depends(get_db)):
+    """Simple health check endpoint.
+
+    Verifies that the API is running and can access the database.
+    """
+    try:
+        await db.execute(select(1))
+        return {"status": "ok"}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc

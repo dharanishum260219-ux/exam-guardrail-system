@@ -5,11 +5,11 @@
  * username + password fields and an ACCESS DASHBOARD button.
  */
 
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { ShieldCheck, LogIn, Sunrise } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { ShieldCheck, LogIn, Sunrise, ArrowLeft } from 'lucide-react'
 import AuthShell from './AuthShell'
 import CaptchaField from './CaptchaField'
+import TeacherDashboard from './TeacherDashboard'
 
 function createCaptchaChallenge() {
   const left = Math.floor(Math.random() * 8) + 2
@@ -21,12 +21,27 @@ function createCaptchaChallenge() {
 }
 
 export default function AdminLogin() {
-  const navigate = useNavigate()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [captcha, setCaptcha] = useState(() => createCaptchaChallenge())
   const [captchaValue, setCaptchaValue] = useState('')
   const [captchaError, setCaptchaError] = useState('')
+  const [authenticated, setAuthenticated] = useState(false)
+
+  useEffect(() => {
+    const stored = localStorage.getItem('teacherAuth')
+    if (stored) {
+      try {
+        const { username: savedUsername } = JSON.parse(stored)
+        if (savedUsername) {
+          setUsername(savedUsername)
+          setAuthenticated(true)
+        }
+      } catch {
+        // ignore invalid stored value
+      }
+    }
+  }, [])
 
   const refreshCaptcha = () => {
     setCaptcha(createCaptchaChallenge())
@@ -42,8 +57,48 @@ export default function AdminLogin() {
       refreshCaptcha()
       return
     }
-    // Navigate to dashboard — in production this would hit an auth endpoint
-    navigate('/dashboard', { state: { adminId: username, teacherId: username, role: 'teacher' } })
+
+    // In real usage, authenticate against an API and store a session.
+    // Here we simply mark the user as authenticated and show the dashboard.
+    localStorage.setItem('teacherAuth', JSON.stringify({ username }))
+    setAuthenticated(true)
+  }
+
+  const handleLogout = () => {
+    localStorage.removeItem('teacherAuth')
+    setAuthenticated(false)
+    setUsername('')
+    setPassword('')
+    setCaptchaValue('')
+    setCaptchaError('')
+    refreshCaptcha()
+  }
+
+  if (authenticated) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <div className="flex items-center justify-between px-6 py-4 bg-white border-b border-gray-200">
+          <div className="flex items-center gap-3">
+            <ShieldCheck className="w-6 h-6 text-orange-600" />
+            <div>
+              <p className="text-sm font-semibold text-stone-900">Teacher Dashboard</p>
+              <p className="text-xs text-stone-500">Review student sessions and violations in one place.</p>
+            </div>
+          </div>
+          <button
+            onClick={handleLogout}
+            className="inline-flex items-center gap-2 rounded-lg border border-orange-200 bg-white px-4 py-2 text-sm font-semibold text-orange-700 shadow-sm hover:bg-orange-50"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Log out
+          </button>
+        </div>
+
+        <div className="px-4 py-6">
+          <TeacherDashboard adminId={username || 'teacher'} />
+        </div>
+      </div>
+    )
   }
 
   return (

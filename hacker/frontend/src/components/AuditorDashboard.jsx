@@ -84,10 +84,12 @@ export default function AuditorDashboard({
   initialSessions = [],
   wsBaseUrl = WS_BASE_URL,
   enableRealtime = true,
+  adminId: propAdminId = 'admin',
 }) {
   const location = useLocation()
   const navigate = useNavigate()
-  const { adminId = 'admin' } = location.state || {}
+  const { adminId: locationAdminId = '' } = location.state || {}
+  const adminId = propAdminId || locationAdminId || 'admin'
 
   const [sessions, setSessions] = useState(initialSessions)
   const [eventsBySession, setEventsBySession] = useState({})
@@ -686,6 +688,16 @@ export default function AuditorDashboard({
                       </div>
                       {event.reason ? (
                         <p className="mt-1 text-sm text-red-700">Reason: {event.reason}</p>
+                      ) : null}
+                      {event.details?.snapshot ? (
+                        <div className="mt-3">
+                          <p className="text-xs text-stone-500 mb-1">Snapshot captured at the time of violation:</p>
+                          <img
+                            src={event.details.snapshot}
+                            alt="Violation snapshot"
+                            className="w-full max-w-xs rounded-lg border border-orange-200 shadow-sm"
+                          />
+                        </div>
                       ) : null}
                     </div>
                   ))}
